@@ -29,12 +29,12 @@
 :root{--bg:#eef0ff;--bg2:#ffe9f3;--glow:#c9d4ff;--fg:#1b1d27;--btn:#ffffffcc;--bd:#d5d8f0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12102b;--bg2:#0b2a3a;--glow:#4b3fbf;--fg:#eceaff;--btn:#221f45cc;--bd:#3b3870}}
 :root[data-theme="dark"]{--bg:#12102b;--bg2:#0b2a3a;--glow:#4b3fbf;--fg:#eceaff;--btn:#221f45cc;--bd:#3b3870}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);background:var(--bg);overflow:hidden;overscroll-behavior:none}
 *{box-sizing:border-box}
 body{margin:0;position:fixed;left:0;right:0;top:calc(var(--vt,0)*1px);height:var(--app-h,100dvh);overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;background:radial-gradient(ellipse 60% 45% at 50% 28%,var(--glow),transparent 70%),linear-gradient(160deg,var(--bg),var(--bg2));background-attachment:fixed;color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top,0px)) 14px max(10px,env(safe-area-inset-bottom,0px))}
 h1{font-size:1.05rem;margin:0;font-weight:600;flex:none}
 .scene{width:calc(260px*var(--sc,1));height:calc(260px*var(--sc,1));flex:none;perspective:900px;margin:0;display:flex;align-items:center;justify-content:center}
-.cube{color-scheme:dark;width:170px;height:170px;position:relative;transform-style:preserve-3d;will-change:transform}
+.cube{flex:none;color-scheme:dark;width:170px;height:170px;position:relative;transform-style:preserve-3d;will-change:transform}
 .face{position:absolute;inset:0;backface-visibility:hidden;background:#4a4e5b;border:14px solid #0b0c10;border-radius:12px;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);gap:4px;padding:8px}
 .face::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.04);pointer-events:none}
 .f0{transform:translateZ(85px)}
@@ -84,13 +84,11 @@ button[aria-pressed="true"]{border-color:var(--c);box-shadow:0 0 0 2px var(--c) 
 .mini.sel{border-color:var(--c)}
 .mini .px{border-radius:1px}
 .mini .px.on{box-shadow:0 0 3px var(--c)}
-@media (orientation:landscape) and (max-height:520px){
- body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto 1fr auto;column-gap:16px;row-gap:6px;align-items:center;justify-items:center;padding:max(8px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
- h1{grid-column:1;grid-row:1}
- .scene{grid-column:1;grid-row:2}
- .btns{grid-column:1;grid-row:3}
- .chat{grid-column:2;grid-row:1/4;align-self:stretch;max-width:none;min-height:0}
-}
+html.land body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto 1fr auto;column-gap:16px;row-gap:6px;align-items:center;justify-items:center;padding:max(8px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+html.land h1{grid-column:1;grid-row:1}
+html.land .scene{grid-column:1;grid-row:2}
+html.land .btns{grid-column:1;grid-row:3}
+html.land .chat{grid-column:2;grid-row:1/4;align-self:stretch;max-width:none;min-height:0}
 </style>
 </head>
 <body>
@@ -108,7 +106,7 @@ button[aria-pressed="true"]{border-color:var(--c);box-shadow:0 0 0 2px var(--c) 
  </div>
  <div class="row">
   <button id="spk" aria-label="Voce">🔊</button>
-  <input id="inp" placeholder="Scrivi a CuboLED…" autocomplete="off">
+  <input id="inp" enterkeyhint="send" placeholder="Scrivi a CuboLED…" autocomplete="off">
   <button id="send" aria-label="Invia">➤</button>
   <button id="cfg" aria-label="Impostazioni">⚙</button>
  </div>
@@ -300,11 +298,14 @@ addEventListener("pointerup",e=>{lx=null;pmx=0;pmy=0;if(e.pointerType==="touch")
 // Altezza reale della pagina (tiene conto della tastiera) e grandezza del cubo, in verticale e in orizzontale
 function fit(){
  const vv=window.visualViewport,h=vv?vv.height:innerHeight,R=document.documentElement;
- const land=innerWidth>innerHeight&&h<520;
+ const so=screen.orientation&&screen.orientation.type?screen.orientation.type:"";
+ const land=(so?so.indexOf("landscape")===0:Math.abs(window.orientation||0)===90)&&h<520;
+ R.classList.toggle("land",land);
  R.style.setProperty("--app-h",h+"px");R.style.setProperty("--vt",vv?vv.offsetTop:0);
  sc=Math.max(.45,Math.min(1,land?(h-125)/260:(h-340)/260));R.style.setProperty("--sc",sc);
 }
 addEventListener("resize",fit);addEventListener("orientationchange",()=>setTimeout(fit,150));
+if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener("change",()=>setTimeout(fit,150));
 if(window.visualViewport){visualViewport.addEventListener("resize",fit);visualViewport.addEventListener("scroll",fit)}
 fit();
 // Chat con l API (Gemini): CuboLED risponde con testo, emozione e voce a blip
@@ -408,6 +409,7 @@ async function send(){
  unlockAudio();
  const t=inp.value.trim();if(!t)return;
  inp.value="";addMsg(t,"u");
+ if(matchMedia("(pointer:coarse)").matches){inp.blur();setTimeout(()=>scrollTo(0,0),60)}
  const key=LS.get("cl_key");
  ac();
  hist.push({role:"user",parts:[{text:t}]});
@@ -425,7 +427,8 @@ async function send(){
  }catch(e){bub.textContent="Errore: "+e.message;hist.pop()}
 }
 document.getElementById("send").onclick=send;
-inp.addEventListener("keydown",e=>{if(e.key==="Enter")send()});
+inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();send()}});
+inp.addEventListener("focus",()=>{setTimeout(()=>scrollTo(0,0),60)});
 spk.onclick=()=>{muted=!muted;spk.textContent=muted?"🔇":"🔊"};
 document.getElementById("cfg").onclick=()=>{setBox.hidden=!setBox.hidden;document.getElementById("key").value=LS.get("cl_key")||"";document.getElementById("mdl").value=LS.get("cl_model")||""};
 document.getElementById("save").onclick=()=>{LS.set("cl_key",document.getElementById("key").value.trim());LS.set("cl_model",document.getElementById("mdl").value.trim());setBox.hidden=true;addMsg("Impostazioni salvate.","b")};
