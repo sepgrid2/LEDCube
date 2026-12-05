@@ -2,17 +2,38 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>CuboLED</title>
+<meta name="description" content="CuboLED: un cubo di luci LED 8x8 che cambia espressione, scorre come un liquido e parla con voce da droide.">
+<meta name="theme-color" content="#12102b">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CuboLED">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CuboLED">
+<meta property="og:title" content="CuboLED">
+<meta property="og:description" content="Il cubo di luci che cambia espressione, scorre come un liquido e parla come un droide.">
+<meta property="og:image" content="https://cuboled.pages.dev/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="CuboLED">
+<meta name="twitter:image" content="https://cuboled.pages.dev/og-image.png">
 <style>
 :root{--bg:#eef0ff;--bg2:#ffe9f3;--glow:#c9d4ff;--fg:#1b1d27;--btn:#ffffffcc;--bd:#d5d8f0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12102b;--bg2:#0b2a3a;--glow:#4b3fbf;--fg:#eceaff;--btn:#221f45cc;--bd:#3b3870}}
 :root[data-theme="dark"]{--bg:#12102b;--bg2:#0b2a3a;--glow:#4b3fbf;--fg:#eceaff;--btn:#221f45cc;--bd:#3b3870}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse 60% 45% at 50% 28%,var(--glow),transparent 70%),linear-gradient(160deg,var(--bg),var(--bg2));background-attachment:fixed;color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;gap:20px;padding:20px 14px 28px}
-h1{font-size:1.15rem;margin:4px 0 0;font-weight:600}
-.scene{width:260px;height:260px;perspective:900px;margin:30px 0 14px;display:flex;align-items:center;justify-content:center}
+body{margin:0;position:fixed;left:0;right:0;top:calc(var(--vt,0)*1px);height:var(--app-h,100dvh);overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;background:radial-gradient(ellipse 60% 45% at 50% 28%,var(--glow),transparent 70%),linear-gradient(160deg,var(--bg),var(--bg2));background-attachment:fixed;color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top,0px)) 14px max(10px,env(safe-area-inset-bottom,0px))}
+h1{font-size:1.05rem;margin:0;font-weight:600;flex:none}
+.scene{width:calc(260px*var(--sc,1));height:calc(260px*var(--sc,1));flex:none;perspective:900px;margin:0;display:flex;align-items:center;justify-content:center}
 .cube{color-scheme:dark;width:170px;height:170px;position:relative;transform-style:preserve-3d;will-change:transform}
 .face{position:absolute;inset:0;backface-visibility:hidden;background:#4a4e5b;border:14px solid #0b0c10;border-radius:12px;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);gap:4px;padding:8px}
 .face::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.04);pointer-events:none}
@@ -38,8 +59,25 @@ footer button{font-size:.8rem;padding:8px 14px}
 html.rotL,html.rotR{position:fixed;top:0;left:0;width:100vh;height:100vw;overflow:auto;transform-origin:0 0}
 html.rotL{transform:translateY(100vh) rotate(-90deg)}
 html.rotR{transform:translateX(100vw) rotate(90deg)}
-html.rotL body,html.rotR body{min-height:100vw}
-.btns{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;width:100%;max-width:380px}
+html.rotL body,html.rotR body{min-height:0}
+.net{display:none}
+.scene{position:relative}
+.scene .net{display:none;grid-template-columns:repeat(4,calc(60px*var(--sc,1)));grid-template-rows:repeat(3,calc(60px*var(--sc,1)));gap:calc(6px*var(--sc,1));margin:0}
+.scene.open .net{display:grid}
+.scene.open .cube{display:none}
+.vbtn{position:absolute;top:-6px;right:-6px;width:28px;height:28px;padding:0;font-size:14px;line-height:1;border-radius:8px;opacity:.5;z-index:5}
+.vbtn:hover,.scene.open .vbtn{opacity:1}
+.chat{width:100%;max-width:380px;flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.msgs{flex:1;min-height:0;overscroll-behavior:contain;overflow-y:auto;touch-action:pan-y;display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--bd);border-radius:14px;background:var(--btn)}
+.m{max-width:86%;padding:7px 10px;border-radius:10px;font-size:.92rem;line-height:1.35;white-space:pre-wrap}
+.m.u{align-self:flex-end;background:#7a2fd0;color:#fff}
+.m.b{align-self:flex-start;background:rgba(127,127,160,.25)}
+.row{display:flex;gap:6px}
+.row input,#set input{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--btn);color:var(--fg)}
+.row button{padding:10px 12px}
+#set{display:flex;flex-direction:column;gap:6px}
+#set[hidden]{display:none}
+.btns{flex:none;display:grid;grid-template-columns:repeat(5,1fr);gap:10px;width:100%;max-width:380px}
 .btns button{display:flex;align-items:center;justify-content:center;padding:8px 4px}
 .btns svg{display:block;border-radius:6px;border:2px solid #2b2e3a}
 button{font:inherit;background:var(--btn);color:var(--fg);border:1px solid var(--bd);border-radius:12px;padding:12px 6px;cursor:pointer;backdrop-filter:blur(6px)}
@@ -54,12 +92,24 @@ button[aria-pressed="true"]{border-color:var(--c);box-shadow:0 0 0 2px var(--c) 
 </head>
 <body>
 <h1>CuboLED</h1>
-<div class="scene"><div class="cube" id="cube"></div></div>
+<div class="scene"><div class="cube" id="cube"></div><div class="net" id="net" aria-label="Cubo aperto"></div><button id="view" class="vbtn" aria-label="Cambia vista">▦</button></div>
 <div id="label"></div>
 <div class="btns" id="btns"></div>
 
-<div class="net" id="net" aria-label="Cubo aperto"></div>
-<footer><button id="mot">iPhone sensor</button></footer>
+<div class="chat">
+ <div class="msgs" id="msgs"></div>
+ <div id="set" hidden>
+  <input id="key" type="password" placeholder="Chiave API Gemini (facoltativa)" autocomplete="off">
+  <input id="mdl" placeholder="Modello (gemini-2.5-flash-lite)" autocomplete="off">
+  <button id="save">Salva</button>
+ </div>
+ <div class="row">
+  <button id="spk" aria-label="Voce">🔊</button>
+  <input id="inp" placeholder="Scrivi a CuboLED…" autocomplete="off">
+  <button id="send" aria-label="Invia">➤</button>
+  <button id="cfg" aria-label="Impostazioni">⚙</button>
+ </div>
+</div>
 <script>
 const E=[
 {n:"Felice",c:"#ffd23f",m:["00000000","01100110","01100110","00000000","10000001","01000010","00111100","00000000"]},
@@ -100,15 +150,15 @@ function showOld(i){
 
 // La faccia segue il mouse (o il dito), con movimento morbido
 const scene=document.querySelector(".scene");scene.style.touchAction="none";
-let tX=0,tY=0,cX=0,cY=0,active=false;
+let tX=0,tY=0,cX=0,cY=0,active=false,sc=1;
 function aim(x,y){const r=scene.getBoundingClientRect();let dx=(x-(r.left+r.width/2))/260,dy=(y-(r.top+r.height/2))/260;if(rot===1)[dx,dy]=[-dy,dx];else if(rot===2)[dx,dy]=[dy,-dx];tY=Math.max(-1,Math.min(1,dx))*38;tX=-Math.max(-1,Math.min(1,dy))*32;active=true}
 addEventListener("pointermove",e=>aim(e.clientX,e.clientY));
 addEventListener("pointerdown",e=>aim(e.clientX,e.clientY));
 document.addEventListener("mouseleave",()=>{active=false});
 (function loop(t){
  if(!active){tY=Math.sin(t/1400)*10;tX=Math.cos(t/1900)*6}
- cX+=(tX-cX)*.14;cY+=(tY-cY)*.14;
- cube.style.transform=`rotateX(${cX}deg) rotateY(${cY}deg)`;
+ cX+=(tX-cX)*.3;cY+=(tY-cY)*.3;
+ cube.style.transform=`rotateX(${cX}deg) rotateY(${cY}deg) scale(${sc})`;
  requestAnimationFrame(loop)})(0);
 // Effetto liquido: sabbia rossa e blu, la gravita segue l inclinazione del cubo
 const AX=[[[1,0,0],[0,1,0]],[[0,0,-1],[0,1,0]],[[-1,0,0],[0,1,0]],[[0,0,1],[0,1,0]],[[1,0,0],[0,0,1]],[[1,0,0],[0,0,-1]]];
@@ -121,7 +171,7 @@ function gloc(){
  const t=performance.now();
  let a,b,x=0,y=1,z=0;
  if(dev){x=dev[0];y=dev[1];z=dev[2];a=cX*Math.PI/180;b=cY*Math.PI/180}
- else{const w=active?0:1;a=cX*2.2*Math.PI/180+w*Math.sin(t/1100)*.6;b=cY*2.2*Math.PI/180+w*Math.cos(t/1500)*.8}
+ else{const w=active?0:1;a=cX*3*Math.PI/180+w*Math.sin(t/1100)*.6;b=cY*3*Math.PI/180+w*Math.cos(t/1500)*.8}
  AG=Math.hypot(jx,jy)+devAg;devAg*=.7;
  x+=jx;y+=jy;jx*=.8;jy*=.8;
  const y1=y*Math.cos(a)+z*Math.sin(a),z1=-y*Math.sin(a)+z*Math.cos(a);
@@ -133,7 +183,7 @@ function step(){
  const g=gloc();
  for(let f=mode==="emo"?1:0;f<6;f++){
   const Gf=G[f],A=AX[f],gx=g[0]*A[0][0]+g[1]*A[0][1]+g[2]*A[0][2]+(f===1||f===3?-.9*g[0]:0),gy=g[0]*A[1][0]+g[1]*A[1][1]+g[2]*A[1][2];
-  const dx=Math.abs(gx)>.3?Math.sign(gx):0,dy=Math.abs(gy)>.3?Math.sign(gy):0;
+  const dx=Math.abs(gx)>.22?Math.sign(gx):0,dy=Math.abs(gy)>.22?Math.sign(gy):0;
   const mv=(k,x,y)=>{if(x<0||x>7||y<0||y>7)return false;const t=y*8+x;if(Gf[t])return false;Gf[t]=Gf[k];Gf[k]=0;return true};
   const ks=[...Array(64).keys()].sort((a,b)=>dx*((b&7)-(a&7))+dy*((b>>3)-(a>>3)));
   for(const k of ks){
@@ -187,6 +237,7 @@ function release(){
 }
 function show(i){
  cur=i;mode="emo";clearTimeout(back);clearTimeout(norm);back=setTimeout(startLiquid,5800);
+ droid(["felice","triste","arrabbiato","sorpreso","innamorato"][i]);
  label.textContent=E[i].n;label.style.color=E[i].c;
  [...btns.children].forEach((b,j)=>b.setAttribute("aria-pressed",j===i));
  [...net.children].forEach((m,j)=>m.classList.toggle("sel",j===0));
@@ -200,18 +251,13 @@ function toPurple(){
  LP=SAND;for(let f=0;f<6;f++)for(const S of [F[f],M[f]])S.px.forEach(p=>{p._v=-1});
  label.style.color=LP[2];renderLiquid();
 }
-// Sensibilita al movimento: accelerometro del telefono + scosse del mouse
-addEventListener("devicemotion",e=>{
- const A=e.accelerationIncludingGravity;if(!A||A.x==null)return;
- const s=/iP(hone|ad|od)/.test(navigator.userAgent)?-1:1,n=[-s*A.x/9.8,s*A.y/9.8,-s*A.z/9.8];
- if(dev)devAg=Math.max(devAg,Math.hypot(n[0]-dev[0],n[1]-dev[1],n[2]-dev[2])*2);
- dev=dev?dev.map((v,i)=>v+(n[i]-v)*.5):n;
-});
+let lx=null,ly=0;
 addEventListener("pointermove",e=>{
- const mx=e.movementX||0,my=e.movementY||0;
- if(!(e.pointerType==="touch"&&dev)){jx=Math.max(-1.5,Math.min(1.5,jx-(mx-pmx)*.03));jy=Math.max(-1.5,Math.min(1.5,jy-(my-pmy)*.03))}
+ const mx=lx===null?0:e.clientX-lx,my=lx===null?0:e.clientY-ly;lx=e.clientX;ly=e.clientY;
+ jx=Math.max(-2,Math.min(2,jx-(mx-pmx)*.07));jy=Math.max(-2,Math.min(2,jy-(my-pmy)*.07));
  pmx=mx;pmy=my;
 });
+addEventListener("pointerup",e=>{lx=null;pmx=0;pmy=0;if(e.pointerType==="touch")active=false});
 // Telefono sempre in verticale: se si gira in orizzontale, la pagina resta ruotata come in verticale
 let rot=0;
 function fixOrient(){
@@ -221,16 +267,83 @@ function fixOrient(){
  rot=small&&land?(ang===90?1:2):0;
  const c=document.documentElement.classList;c.toggle("rotL",rot===1);c.toggle("rotR",rot===2);
 }
-addEventListener("resize",fixOrient);addEventListener("orientationchange",fixOrient);fixOrient();
+function fit(){
+ const vv=window.visualViewport,h=rot?innerWidth:(vv?vv.height:innerHeight),R=document.documentElement;
+ R.style.setProperty("--app-h",h+"px");R.style.setProperty("--vt",rot||!vv?0:vv.offsetTop);
+ sc=Math.max(.45,Math.min(1,(h-340)/260));R.style.setProperty("--sc",sc);
+}
+addEventListener("resize",()=>{fixOrient();fit()});addEventListener("orientationchange",()=>{fixOrient();fit()});
+if(window.visualViewport){visualViewport.addEventListener("resize",fit);visualViewport.addEventListener("scroll",fit)}
+fixOrient();fit();
 document.addEventListener("click",()=>{try{screen.orientation.lock("portrait").catch(()=>{})}catch(_){}},{once:true});
-// Footer: permesso sensori (serve su iPhone)
-const mot=document.getElementById("mot");
-mot.onclick=async()=>{
- if(typeof DeviceMotionEvent!=="undefined"&&typeof DeviceMotionEvent.requestPermission==="function"){
-  try{const r=await DeviceMotionEvent.requestPermission();mot.textContent=r==="granted"?"iPhone sensor: attivo":"iPhone sensor: negato"}catch(_){mot.textContent="iPhone sensor: non disponibile"}
- }else mot.textContent="iPhone sensor: non serve su questo dispositivo";
+// Chat con l API (Gemini): CuboLED risponde con testo, emozione e voce a blip
+const msgs=document.getElementById("msgs"),inp=document.getElementById("inp"),spk=document.getElementById("spk"),setBox=document.getElementById("set");
+const LS={get:k=>{try{return localStorage.getItem(k)}catch(_){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}}};
+const EMO={felice:0,triste:1,arrabbiato:2,sorpreso:3,innamorato:4};
+const SYS="Sei CuboLED, un piccolo cubo di luci LED con sei facce da 8x8 pixel. Parli italiano, con frasi brevi e semplici (al massimo due frasi), tono amichevole e un po giocoso. Rispondi SOLO con un oggetto JSON: {\"emotion\":\"felice|triste|arrabbiato|sorpreso|innamorato|neutro\",\"text\":\"...\"}. Scegli l emozione che accompagna meglio la tua risposta.";
+let muted=false,AC=null,hist=[];
+function addMsg(t,who){const d=document.createElement("div");d.className="m "+who;d.textContent=t;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d}
+function ac(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume()}catch(_){}return AC}
+// Voce stile droide (R2-D2): bip, fischi e gorgheggi sintetizzati con WebAudio
+function chirp(f0,f1,dur,o){
+ if(muted)return;const A=ac();if(!A)return;o=o||{};
+ const t=A.currentTime+(o.at||0),car=A.createOscillator(),g=A.createGain();
+ car.type=o.type||"sine";car.frequency.setValueAtTime(f0,t);car.frequency.exponentialRampToValueAtTime(Math.max(40,f1),t+dur);
+ if(o.fm){const m=A.createOscillator(),mg=A.createGain();m.frequency.value=f0*o.fm;mg.gain.value=f0*.6;m.connect(mg);mg.connect(car.frequency);m.start(t);m.stop(t+dur+.02)}
+ if(o.vib){const l=A.createOscillator(),lg=A.createGain();l.frequency.value=o.vib;lg.gain.value=Math.max(f0,f1)*.05;l.connect(lg);lg.connect(car.frequency);l.start(t);l.stop(t+dur+.02)}
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(o.vol||.06,t+.01);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ car.connect(g);g.connect(A.destination);car.start(t);car.stop(t+dur+.02);
+}
+const DR={
+ felice:()=>{[0,1,2,3].forEach(i=>chirp(700+i*320,1300+i*380,.09,{at:i*.1,fm:2,vol:.05}));chirp(1800,2600,.15,{at:.45,vib:30})},
+ triste:()=>{chirp(900,300,.5,{vib:7,vol:.05});chirp(700,200,.6,{at:.5,vib:6,vol:.045})},
+ arrabbiato:()=>{for(let i=0;i<6;i++)chirp(220+Math.random()*120,140+Math.random()*80,.07,{type:"sawtooth",at:i*.085,fm:3,vol:.05})},
+ sorpreso:()=>{chirp(500,2600,.22,{fm:1.5,vol:.055});chirp(2400,2400,.08,{at:.26,vol:.04});chirp(2600,1200,.2,{at:.36,vib:25,vol:.045})},
+ innamorato:()=>{chirp(600,1400,.3,{vib:14,vol:.05});chirp(1400,900,.25,{at:.32,vib:16,vol:.045});chirp(900,1700,.3,{at:.6,vib:18,vol:.045})}
 };
-setInterval(step,80);startLiquid();
+function droid(emo){const f=DR[emo];if(f)f()}
+function talk(el,text,emo){
+ const B={felice:1.25,triste:.6,arrabbiato:.75,sorpreso:1.5,innamorato:1}[emo]||1;
+ el.textContent="";let i=0;
+ (function nx(){
+  if(i>=text.length)return;
+  const c=text[i++];el.textContent+=c;msgs.scrollTop=msgs.scrollHeight;
+  if(/[a-zA-Z0-9À-ÿ]/.test(c)){
+   if(i%3===0){const f=(500+Math.random()*1600)*B;chirp(f,f*(.5+Math.random()*1.8),.05+Math.random()*.07,{type:Math.random()<.3?"square":"sine",fm:Math.random()<.5?2:0,vib:Math.random()<.3?25:0,vol:.045});jy=Math.max(-2,jy-(.3+Math.random()*.3))}
+  }else if(c==="?")chirp(600*B,1800*B,.2,{vib:18,vol:.05});
+  else if(c==="!")chirp(1800*B,700*B,.2,{fm:2,vol:.05});
+  else if(c==="."||c===",")chirp(1200*B,500*B,.12,{vol:.04});
+  setTimeout(nx,c===" "?35:48);
+ })();
+}
+async function send(){
+ const t=inp.value.trim();if(!t)return;
+ inp.value="";addMsg(t,"u");
+ const key=LS.get("cl_key");
+ AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.resume)AC.resume();
+ hist.push({role:"user",parts:[{text:t}]});
+ const bub=addMsg("…","b");
+ try{
+  const model=LS.get("cl_model")||"gemini-2.5-flash-lite";
+  const r=await fetch(key?"https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent":"/api/chat",{method:"POST",headers:key?{"Content-Type":"application/json","x-goog-api-key":key}:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:SYS}]},contents:hist.slice(-12),generationConfig:{responseMimeType:"application/json",temperature:.9}})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error((j.error&&j.error.message)||(r.status===404?"serve la chiave API: usa il tasto ⚙":r.status));
+  const raw=j.candidates[0].content.parts.map(p=>p.text||"").join("");
+  let o;try{o=JSON.parse(raw)}catch(_){o={emotion:"neutro",text:raw}}
+  hist.push({role:"model",parts:[{text:raw}]});
+  if(o.emotion in EMO)show(EMO[o.emotion]);
+  setTimeout(()=>talk(bub,String(o.text||""),o.emotion),o.emotion in EMO?650:0);
+ }catch(e){bub.textContent="Errore: "+e.message;hist.pop()}
+}
+document.getElementById("send").onclick=send;
+inp.addEventListener("keydown",e=>{if(e.key==="Enter")send()});
+spk.onclick=()=>{muted=!muted;spk.textContent=muted?"🔇":"🔊"};
+document.getElementById("cfg").onclick=()=>{setBox.hidden=!setBox.hidden;document.getElementById("key").value=LS.get("cl_key")||"";document.getElementById("mdl").value=LS.get("cl_model")||""};
+document.getElementById("save").onclick=()=>{LS.set("cl_key",document.getElementById("key").value.trim());LS.set("cl_model",document.getElementById("mdl").value.trim());setBox.hidden=true;addMsg("Impostazioni salvate.","b")};
+addMsg("Ciao! Sono CuboLED.","b");
+// Piccolo pulsante nella zona del cubo: cambia vista tra cubo 3D e facce aperte
+document.getElementById("view").onclick=()=>{document.querySelector(".scene").classList.toggle("open")};
+setInterval(step,55);startLiquid();
 </script>
 </body>
 </html>
