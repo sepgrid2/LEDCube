@@ -200,7 +200,7 @@ function step(){
  renderLiquid();
 }
 function startLiquid(){
- release();mode="liquid";clearTimeout(back);clearTimeout(norm);if(LP!==SAND)norm=setTimeout(toPurple,5000);
+ stopAnim();release();mode="liquid";clearTimeout(back);clearTimeout(norm);if(LP!==SAND)norm=setTimeout(toPurple,5000);
  for(let f=0;f<6;f++)for(const S of [F[f],M[f]])S.px.forEach(p=>{p._v=-1});
  label.textContent="Liquido";label.style.color=LP[2];
  [...btns.children].forEach(b=>b.setAttribute("aria-pressed","false"));
@@ -260,20 +260,75 @@ function getBits(sy){
 }
 function resetCache(){for(let f=0;f<6;f++)for(const S of [F[f],M[f]])S.px.forEach(p=>{p._v=-1})}
 function showBits(m,pal,emo){
- mode="emo";clearTimeout(back);clearTimeout(norm);back=setTimeout(startLiquid,5800);
+ stopAnim();mode="emo";clearTimeout(back);clearTimeout(norm);back=setTimeout(startLiquid,5800);
  droid(emo in DR?emo:"sorpreso");
  [...btns.children].forEach(b=>b.setAttribute("aria-pressed","false"));
  form(m,pal);
 }
-// Applica quello che Gemini ha scelto: emozione, colori e/o simbolo
+// ---- Animazioni: testo che scorre e fotogrammi. Sono sempre gli stessi granelli di liquido che si spostano.
+const FONT={A:"25755",B:"65656",C:"34443",D:"65556",E:"74647",F:"74644",G:"34553",H:"55755",I:"72227",J:"11152",K:"55655",L:"44447",M:"57755",N:"65555",O:"25552",P:"65644",Q:"25563",R:"65655",S:"34216",T:"72222",U:"55557",V:"55552",W:"55775",X:"55255",Y:"55222",Z:"71247","0":"75557","1":"26227","2":"61247","3":"61216","4":"55711","5":"74616","6":"34757","7":"71222","8":"75757","9":"75716",".":"00002",",":"00024","!":"22202","?":"61202","-":"00700",":":"02020","'":"22000","+":"02720"};
+function textFrames(t){
+ const cols=[0,0,0,0,0,0,0,0];
+ for(const ch of t.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")){
+  if(ch===" "){cols.push(0,0);continue}
+  const g=FONT[ch];if(!g)continue;
+  for(let c=0;c<3;c++){let v=0;for(let r=0;r<5;r++)if(((+g[r])>>(2-c))&1)v|=1<<r;cols.push(v)}
+  cols.push(0);
+ }
+ for(let i=0;i<8;i++)cols.push(0);
+ const fr=[];
+ for(let o=0;o+8<=cols.length;o++){
+  const gr=Array.from({length:8},()=>Array(8).fill("0"));let n=0;
+  for(let c=0;c<8;c++)for(let r=0;r<5;r++)if((cols[o+c]>>r)&1){gr[r+2][c]="1";n++}
+  for(let c=7;c>=0&&n>20;c--)for(let r=2;r<7&&n>20;r++)if(gr[r][c]==="1"){gr[r][c]="0";n--}
+  fr.push(gr.map(r=>r.join("")));
+ }
+ return fr;
+}
+function isGrid(sy){return Array.isArray(sy)&&sy.length===8&&sy.every(r=>typeof r==="string"&&/^[01]{8}$/.test(r))&&sy.join("").split("1").length-1<=20}
+function buildAnim(o){
+ if(typeof o.scroll==="string"&&o.scroll.trim())return{frames:textFrames(o.scroll.trim().slice(0,24)),fps:7,loops:1};
+ if(Array.isArray(o.frames)){
+  const fr=o.frames.slice(0,8).filter(isGrid);
+  if(fr.length>=2)return{frames:fr,fps:Math.max(2,Math.min(8,+o.fps||4)),loops:Math.max(1,Math.min(3,+o.loops||2))};
+ }
+ return null;
+}
+let aniT=null;
+function stopAnim(){if(aniT){clearInterval(aniT);aniT=null}}
+function pullOne(){
+ const ds=[1,3,2,4,5].map(f=>G[f]).filter(g=>g.some(v=>v));if(!ds.length)return false;
+ const g=ds[Math.random()*ds.length|0],ks=g.map((v,k)=>v?k:-1).filter(k=>k>=0),k=ks[Math.random()*ks.length|0],x=Math.random()*8;
+ P.push({x,y:8+Math.random()*1.5,v:g[k],r:0,a:0,w:0,tx:x,ty:9,t0:0});g[k]=0;return true;
+}
+function retarget(m){
+ const T=[];m.forEach((row,y)=>[...row].forEach((b,x)=>{if(b==="1")T.push([x,y])}));
+ P.sort((a,b)=>a.y*9+a.x-(b.y*9+b.x));T.sort((a,b)=>a[1]*9+a[0]-(b[1]*9+b[0]));
+ P.forEach((p,j)=>{const t=T[j];p.tx=t?t[0]:Math.max(0,Math.min(7,Math.round(p.x)));p.ty=t?t[1]:9;p.t0=0});
+}
+function startAnim(frames,pal,fps,emo,loops){
+ stopAnim();
+ const cnt=m=>m.join("").split("1").length-1,N=Math.min(20,Math.max(...frames.map(cnt)));
+ const seq=[];for(let l=0;l<loops;l++)seq.push(...frames);
+ mode="emo";clearTimeout(back);clearTimeout(norm);
+ back=setTimeout(startLiquid,Math.min(seq.length*1000/fps+1500,25000));
+ droid(emo in DR?emo:"sorpreso");
+ [...btns.children].forEach(b=>b.setAttribute("aria-pressed","false"));
+ form(frames[0],pal);
+ while(P.length<N&&pullOne());
+ let i=1;
+ aniT=setInterval(()=>{if(i>=seq.length){stopAnim();return}retarget(seq[i++])},1000/fps);
+}
+// Applica quello che Gemini ha scelto: animazione, emozione, colori e/o simbolo
 function applyReply(o){
- const pal=mkPal(o.colors),bits=getBits(o.symbol),hasE=o.emotion in EMO;
+ const pal=mkPal(o.colors),bits=getBits(o.symbol),hasE=o.emotion in EMO,an=buildAnim(o);
+ if(an){startAnim(an.frames,pal||(hasE?PALE[EMO[o.emotion]]:LP),an.fps,o.emotion,an.loops);return}
  if(bits){showBits(bits,pal||(hasE?PALE[EMO[o.emotion]]:LP),o.emotion);return}
  if(hasE){show(EMO[o.emotion]);if(pal){PE=pal;LP=pal;resetCache()}return}
  if(pal){LP=pal;resetCache();clearTimeout(norm);norm=setTimeout(toPurple,10000)}
 }
 function show(i){
- cur=i;mode="emo";clearTimeout(back);clearTimeout(norm);back=setTimeout(startLiquid,5800);
+ stopAnim();cur=i;mode="emo";clearTimeout(back);clearTimeout(norm);back=setTimeout(startLiquid,5800);
  droid(["felice","triste","arrabbiato","sorpreso","innamorato"][i]);
  label.textContent=E[i].n;label.style.color=E[i].c;
  [...btns.children].forEach((b,j)=>b.setAttribute("aria-pressed",j===i));
@@ -312,7 +367,7 @@ fit();
 const msgs=document.getElementById("msgs"),inp=document.getElementById("inp"),spk=document.getElementById("spk"),setBox=document.getElementById("set");
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(_){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}}};
 const EMO={felice:0,triste:1,arrabbiato:2,sorpreso:3,innamorato:4};
-function sysPrompt(){return "Sei CuboLED, un piccolo cubo di luci LED con sei facce da 8x8 pixel. Parli italiano, con frasi brevi e semplici (al massimo due frasi), tono amichevole e un po giocoso. Rispondi SOLO con un oggetto JSON con questi campi: \"emotion\" (felice|triste|arrabbiato|sorpreso|innamorato|neutro), \"text\" (la tua risposta), e in modo facoltativo \"colors\" (da 1 a 5 colori esadecimali come #ff8800: il cubo colora i pixel con una miscela di quei colori) e \"symbol\" (il nome di un simbolo tra: "+Object.keys(SYM).join(", ")+"; oppure una griglia personalizzata di 8 stringhe di 8 caratteri 0 e 1, con al massimo 18 pixel accesi). Usa colors quando il colore ha un significato (per esempio verde per la natura, rosso per il fuoco, azzurro per il mare) e symbol quando un simbolo aiuta a spiegare. Senza symbol il cubo mostra l espressione dell emozione.";}
+function sysPrompt(){return "Sei CuboLED, un piccolo cubo di luci LED con sei facce da 8x8 pixel. Parli italiano, con frasi brevi e semplici (al massimo due frasi), tono amichevole e un po giocoso. Rispondi SOLO con un oggetto JSON con questi campi: \"emotion\" (felice|triste|arrabbiato|sorpreso|innamorato|neutro), \"text\" (la tua risposta). In modo facoltativo puoi aggiungere: \"colors\" (da 1 a 5 colori esadecimali come #ff8800: il cubo colora i pixel con una miscela di quei colori); \"symbol\" (il nome di un simbolo tra: "+Object.keys(SYM).join(", ")+"; oppure una griglia di 8 stringhe di 8 caratteri 0 e 1, con al massimo 18 pixel accesi); \"scroll\" (un testo breve in MAIUSCOLO, senza accenti, massimo 24 caratteri, che scorre sul cubo, per esempio il nome della persona: usa solo lettere, numeri e . , ! ? - :); \"frames\" (un animazione: da 2 a 8 griglie come quelle di symbol, ognuna con al massimo 18 pixel accesi) insieme a \"fps\" (da 2 a 8) e \"loops\" (da 1 a 3). Il cubo conosce gia le espressioni: quando basta un emozione (per esempio triste diventa blu con la sua faccia) usa solo emotion, senza colors ne symbol. Usa colors quando il colore ha un significato, symbol per un simbolo fisso, scroll per scrivere parole che scorrono, frames solo quando l utente chiede un animazione.";}
 let muted=false,AC=null,hist=[];
 function addMsg(t,who){const d=document.createElement("div");d.className="m "+who;d.textContent=t;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d}
 
@@ -423,7 +478,7 @@ async function send(){
   let o;try{o=JSON.parse(raw)}catch(_){o={emotion:"neutro",text:raw}}
   hist.push({role:"model",parts:[{text:raw}]});
   applyReply(o);
-  setTimeout(()=>talk(bub,String(o.text||""),o.emotion),(o.emotion in EMO||o.symbol||o.colors)?650:0);
+  setTimeout(()=>talk(bub,String(o.text||""),o.emotion),(o.emotion in EMO||o.symbol||o.colors||o.scroll||o.frames)?650:0);
  }catch(e){bub.textContent="Errore: "+e.message;hist.pop()}
 }
 document.getElementById("send").onclick=send;
