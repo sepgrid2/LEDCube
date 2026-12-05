@@ -45,3 +45,7 @@ Chiunque apra la pagina può usare la chat, quindi usa la tua quota di Gemini. C
 ## Come cambiare le icone
 
 Le immagini sono state generate dal disegno del cubo. Se vuoi sostituirle, mantieni gli stessi nomi e dimensioni: favicon 32×32, `apple-touch-icon` 180×180, icone app 192 e 512, `og-image` 1200×630.
+
+eccolo
+
+
