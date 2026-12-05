@@ -298,34 +298,46 @@ function ac(){
  }
 }
 
-async function unlockAudio(){
- const A=ac();
- if(!A)return false;
+let audioUnlocked=false;
+
+const SILENT_WAV='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+
+function unlockAudio(){
+ if(audioUnlocked)return;
 
  try{
-  if(A.state!=="running"){
-   await A.resume();
-  }
+  const a=new Audio();
+  a.setAttribute("playsinline","");
+  a.src=SILENT_WAV;
+  const p=a.play();
 
-  if(A.state==="running"){
-   const osc=A.createOscillator();
-   const gain=A.createGain();
-   gain.gain.value=0.0001;
-   osc.connect(gain);
-   gain.connect(A.destination);
-   osc.start();
-   osc.stop(A.currentTime+0.03);
-   return true;
+  if(p){
+   p.then(()=>{
+    a.pause();
+    audioUnlocked=true;
+   }).catch(()=>{});
   }
- }catch(e){
-  console.warn("Audio unlock:",e);
- }
- return false;
+ }catch(e){}
+
+ try{
+  const A=ac();
+  if(A && A.state!=="running"){
+   A.resume().catch(()=>{});
+  }
+ }catch(e){}
+
+ try{
+  const u=new SpeechSynthesisUtterance("a");
+  u.volume=0;
+  speechSynthesis.speak(u);
+ }catch(e){}
 }
 
-// Sblocco durante il primo contatto con la pagina
-document.addEventListener("touchstart",unlockAudio,{passive:true});
-document.addEventListener("click",unlockAudio);
+
+// Sblocco audio compatibile con iPhone e Safari
+['pointerdown','touchend','keydown','click'].forEach(ev=>{
+ document.addEventListener(ev,unlockAudio,{passive:true});
+});
 
 
 
@@ -362,6 +374,7 @@ function talk(el,text,emo){
  })();
 }
 async function send(){
+ unlockAudio();
  const t=inp.value.trim();if(!t)return;
  inp.value="";addMsg(t,"u");
  const key=LS.get("cl_key");
