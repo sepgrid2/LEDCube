@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CuboLED</title>
+<style>
+:root{--bg:#eef0ff;--bg2:#ffe9f3;--glow:#c9d4ff;--fg:#1b1d27;--btn:#ffffffcc;--bd:#d5d8f0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12102b;--bg2:#0b2a3a;--glow:#4b3fbf;--fg:#eceaff;--btn:#221f45cc;--bd:#3b3870}}
+:root[data-theme="dark"]{--bg:#12102b;--bg2:#0b2a3a;--glow:#4b3fbf;--fg:#eceaff;--btn:#221f45cc;--bd:#3b3870}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse 60% 45% at 50% 28%,var(--glow),transparent 70%),linear-gradient(160deg,var(--bg),var(--bg2));background-attachment:fixed;color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;gap:20px;padding:20px 14px 28px}
+h1{font-size:1.15rem;margin:4px 0 0;font-weight:600}
+.scene{width:260px;height:260px;perspective:900px;margin:30px 0 14px;display:flex;align-items:center;justify-content:center}
+.cube{color-scheme:dark;width:170px;height:170px;position:relative;transform-style:preserve-3d;will-change:transform}
+.face{position:absolute;inset:0;backface-visibility:hidden;background:#4a4e5b;border:14px solid #0b0c10;border-radius:12px;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);gap:4px;padding:8px}
+.face::after{content:"";position:absolute;inset:0;background:rgba(255,255,255,.04);pointer-events:none}
+.f0{transform:translateZ(85px)}
+.f1{transform:rotateY(90deg) translateZ(85px)}
+.f2{transform:rotateY(180deg) translateZ(85px)}
+.f3{transform:rotateY(-90deg) translateZ(85px)}
+.f4{transform:rotateX(90deg) translateZ(85px)}
+.f5{transform:rotateX(-90deg) translateZ(85px)}
+.core{position:absolute;inset:3px;background:#0b0c10;backface-visibility:hidden}
+.k0{transform:translateZ(82px)}
+.k1{transform:rotateY(90deg) translateZ(82px)}
+.k2{transform:rotateY(180deg) translateZ(82px)}
+.k3{transform:rotateY(-90deg) translateZ(82px)}
+.k4{transform:rotateX(90deg) translateZ(82px)}
+.k5{transform:rotateX(-90deg) translateZ(82px)}
+.px{border-radius:3px;background:#555968;transition:background .18s,box-shadow .18s}
+.px.on{background:var(--c);box-shadow:0 0 14px 2px var(--c);animation:tw 2.2s ease-in-out infinite}
+@keyframes tw{50%{opacity:.92}}
+#label{display:none}
+footer{margin-top:auto;padding-top:24px}
+footer button{font-size:.8rem;padding:8px 14px}
+.btns{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;width:100%;max-width:380px}
+.btns button{display:flex;align-items:center;justify-content:center;padding:8px 4px}
+.btns svg{display:block;border-radius:6px;border:2px solid #2b2e3a}
+button{font:inherit;background:var(--btn);color:var(--fg);border:1px solid var(--bd);border-radius:12px;padding:12px 6px;cursor:pointer;backdrop-filter:blur(6px)}
+button[aria-pressed="true"]{border-color:var(--c);box-shadow:0 0 0 2px var(--c) inset}
+.ctl{display:flex;gap:10px}
+.net{display:grid;grid-template-columns:repeat(4,64px);grid-template-rows:repeat(3,64px);gap:6px;margin-top:6px}
+.mini{background:#4a4e5b;border:5px solid #0b0c10;border-radius:5px;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);gap:1px;padding:3px;cursor:pointer}
+.mini.sel{border-color:var(--c)}
+.mini .px{border-radius:1px}
+.mini .px.on{box-shadow:0 0 3px var(--c)}
+</style>
+</head>
+<body>
+<h1>CuboLED</h1>
+<div class="scene"><div class="cube" id="cube"></div></div>
+<div id="label"></div>
+<div class="btns" id="btns"></div>
+
+<div class="net" id="net" aria-label="Cubo aperto"></div>
+<footer><button id="mot">iPhone sensor</button></footer>
+<script>
+const E=[
+{n:"Felice",c:"#ffd23f",m:["00000000","01100110","01100110","00000000","10000001","01000010","00111100","00000000"]},
+{n:"Triste",c:"#4aa8ff",m:["00000000","01100110","01100110","00000000","00111100","01000010","10000001","00000000"]},
+{n:"Arrabbiato",c:"#ff4d4d",m:["00000000","11000011","01100110","01100110","00000000","00111100","01000010","00000000"]},
+{n:"Sorpreso",c:"#7dff6b",m:["00000000","01100110","01100110","00000000","00011000","00100100","00100100","00011000"]},
+{n:"Innamorato",c:"#ff5fb7",m:["00000000","00000000","01100110","01111110","00111100","00011000","00000000","00000000"]},
+{n:"Dorme",c:"#b48cff",m:["00001110","00000100","00001110","00000000","01100110","00000000","00011000","00000000"]}
+];
+// Il cubo sta fermo: ruotano le luci. La faccia f mostra l emozione (cur+f)%6:
+// davanti=cur, destra=cur+1, dietro=cur+2, sinistra=cur+3, sopra=cur+4, sotto=cur+5.
+const NP=["2/2","2/3","2/4","2/1","1/2","3/2"];
+const cube=document.getElementById("cube"),btns=document.getElementById("btns"),net=document.getElementById("net"),label=document.getElementById("label");
+let cur=0,timer=null,mode="liquid",back=null;
+function grid(el){const px=[];for(let i=0;i<64;i++){const p=document.createElement("div");p.className="px";p.style.animationDelay=(-Math.random()*2.2)+"s";el.appendChild(p);px.push(p)}return px}
+const F=[],M=[];
+for(let f=0;f<6;f++){
+ const k=document.createElement("div");k.className="core k"+f;cube.appendChild(k);
+ const a=document.createElement("div");a.className="face f"+f;cube.appendChild(a);F.push({el:a,px:grid(a)});
+ const m=document.createElement("div");m.className="mini";m.style.gridArea=NP[f];m.onclick=()=>show(f%5);net.appendChild(m);M.push({el:m,px:grid(m)});
+}
+function icon(e){let r="";e.m.forEach((row,y)=>[...row].forEach((b,x)=>{if(b==="1")r+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}));return `<svg viewBox="0 0 8 8" width="34" height="34" shape-rendering="crispEdges"><rect width="8" height="8" fill="#0b0c10"/><g style="fill:var(--c)">${r}</g></svg>`}
+E.slice(0,5).forEach((e,i)=>{const b=document.createElement("button");b.innerHTML=icon(e);b.setAttribute("aria-label",e.n);b.style.setProperty("--c",e.c);b.onclick=()=>show(i);btns.appendChild(b)});
+function showOld(i){
+ cur=i;
+ for(let f=0;f<6;f++){
+  const e=E[(cur+f)%6];
+  for(const S of [F[f],M[f]]){
+   S.el.style.setProperty("--c",e.c);
+   S.px.forEach((p,k)=>{const r=k>>3,c=k&7;p.style.transitionDelay=(c*16)+"ms";p.style.removeProperty("--c");p.classList.toggle("on",e.m[r][c]==="1")});
+  }
+  M[f].el.classList.toggle("sel",f===0);
+ }
+ label.textContent=E[cur].n;label.style.color=E[cur].c;
+ [...btns.children].forEach((b,j)=>b.setAttribute("aria-pressed",j===cur));
+}
+
+
+// La faccia segue il mouse (o il dito), con movimento morbido
+const scene=document.querySelector(".scene");scene.style.touchAction="none";
+let tX=0,tY=0,cX=0,cY=0,active=false;
+function aim(x,y){const r=scene.getBoundingClientRect(),dx=(x-(r.left+r.width/2))/260,dy=(y-(r.top+r.height/2))/260;tY=Math.max(-1,Math.min(1,dx))*38;tX=-Math.max(-1,Math.min(1,dy))*32;active=true}
+addEventListener("pointermove",e=>aim(e.clientX,e.clientY));
+addEventListener("pointerdown",e=>aim(e.clientX,e.clientY));
+document.addEventListener("mouseleave",()=>{active=false});
+(function loop(t){
+ if(!active){tY=Math.sin(t/1400)*10;tX=Math.cos(t/1900)*6}
+ cX+=(tX-cX)*.14;cY+=(tY-cY)*.14;
+ cube.style.transform=`rotateX(${cX}deg) rotateY(${cY}deg)`;
+ requestAnimationFrame(loop)})(0);
+// Effetto liquido: sabbia rossa e blu, la gravita segue l inclinazione del cubo
+const AX=[[[1,0,0],[0,1,0]],[[0,0,-1],[0,1,0]],[[-1,0,0],[0,1,0]],[[0,0,1],[0,1,0]],[[1,0,0],[0,0,1]],[[1,0,0],[0,0,-1]]];
+const SAND=["#7a2fd0","#9444f0","#ad63ff","#c98bff","#e3b5ff"]; // liquido: gamma di viola
+const PALE=[["#ff6fb5","#ff9ecb","#ffc2de","#ffe3f0","#ffffff"],["#2f6bff","#4a85ff","#5f9bff","#7db4ff","#a6ccff"],["#ff3350","#ff1f3d","#d62bb8","#9b2de0","#ff6b85"],["#ffd60a","#ffc300","#ffa200","#ff8500","#ffe66d"],["#ff2a55","#ff4d7d","#ff7fae","#ffa8c8","#f0214a"],["#5a4fe0","#7468f0","#938df5","#b5b1fa","#d6d4fc"]];
+E.forEach((e,i)=>{e.c=PALE[i][2]});[...btns.children].forEach((b,i)=>b.style.setProperty("--c",PALE[i][2]));
+const G=[...Array(6)].map(()=>{const a=new Array(64).fill(0);let n=0;while(n<20){const k=24+Math.random()*40|0;if(!a[k]){a[k]=1+Math.random()*5|0;n++}}return a});
+let dev=null,jx=0,jy=0,pmx=0,pmy=0,AG=0,devAg=0;
+function gloc(){
+ const t=performance.now();
+ let a,b,x=0,y=1,z=0;
+ if(dev){x=dev[0];y=dev[1];z=dev[2];a=cX*Math.PI/180;b=cY*Math.PI/180}
+ else{const w=active?0:1;a=cX*2.2*Math.PI/180+w*Math.sin(t/1100)*.6;b=cY*2.2*Math.PI/180+w*Math.cos(t/1500)*.8}
+ AG=Math.hypot(jx,jy)+devAg;devAg*=.7;
+ x+=jx;y+=jy;jx*=.8;jy*=.8;
+ const y1=y*Math.cos(a)+z*Math.sin(a),z1=-y*Math.sin(a)+z*Math.cos(a);
+ return [x*Math.cos(b)-z1*Math.sin(b),y1,x*Math.sin(b)+z1*Math.cos(b)]}
+function renderLiquid(){
+ for(let f=mode==="emo"?1:0;f<6;f++)for(const S of [F[f],M[f]])S.px.forEach((p,k)=>{const v=G[f][k];if(p._v===v)return;p._v=v;p.style.transitionDelay="0ms";p.style.setProperty("--c",LP[v-1]||"#000");p.classList.toggle("on",v>0)});
+}
+function step(){
+ const g=gloc();
+ for(let f=mode==="emo"?1:0;f<6;f++){
+  const Gf=G[f],A=AX[f],gx=g[0]*A[0][0]+g[1]*A[0][1]+g[2]*A[0][2]+(f===1||f===3?-.9*g[0]:0),gy=g[0]*A[1][0]+g[1]*A[1][1]+g[2]*A[1][2];
+  const dx=Math.abs(gx)>.3?Math.sign(gx):0,dy=Math.abs(gy)>.3?Math.sign(gy):0;
+  const mv=(k,x,y)=>{if(x<0||x>7||y<0||y>7)return false;const t=y*8+x;if(Gf[t])return false;Gf[t]=Gf[k];Gf[k]=0;return true};
+  const ks=[...Array(64).keys()].sort((a,b)=>dx*((b&7)-(a&7))+dy*((b>>3)-(a>>3)));
+  for(const k of ks){
+   if(!Gf[k])continue;
+   const x=k&7,y=k>>3,s=Math.random()<.5?1:-1;
+   if(AG>.15&&Math.random()<Math.min(.6,AG*.6)){const r=Math.random()*4|0;mv(k,x+[1,-1,0,0][r],y+[0,0,1,-1][r]);continue}
+   if(!(dx||dy)){if(Math.random()<.3){const r=Math.random()*4|0;mv(k,x+[1,-1,0,0][r],y+[0,0,1,-1][r])}continue}
+   if(mv(k,x+dx,y+dy))continue;
+   if(dx&&dy){if(mv(k,x+(s>0?dx:0),y+(s>0?0:dy))||mv(k,x+(s>0?0:dx),y+(s>0?dy:0)))continue}
+   else{const qx=dy?1:0,qy=dx?1:0;if(mv(k,x+dx+qx*s,y+dy+qy*s)||mv(k,x+dx-qx*s,y+dy-qy*s))continue;if(Math.random()<.5)mv(k,x+qx*s,y+qy*s)}
+  }
+ }
+ renderLiquid();
+}
+function startLiquid(){
+ release();mode="liquid";clearTimeout(back);clearTimeout(norm);if(LP!==SAND)norm=setTimeout(toPurple,5000);
+ for(let f=0;f<6;f++)for(const S of [F[f],M[f]])S.px.forEach(p=>{p._v=-1});
+ label.textContent="Liquido";label.style.color=LP[2];
+ [...btns.children].forEach(b=>b.setAttribute("aria-pressed","false"));
+ [...net.children].forEach(m=>m.classList.remove("sel"));
+ renderLiquid();
+}
+// Espressioni: sulla faccia frontale i granelli del liquido girano attorno ai punti e formano l emozione
+let P=[],PE=PALE[0],LP=SAND,norm=null;
+function form(i){
+ const T=[];E[i].m.forEach((row,y)=>[...row].forEach((b,x)=>{if(b==="1")T.push([x,y])}));
+ PE=PALE[i];LP=PE;for(let f=1;f<6;f++)for(const S of [F[f],M[f]])S.px.forEach(p=>{p._v=-1});
+ if(!P.length){G[0].forEach((v,k)=>{if(v)P.push({x:k&7,y:k>>3,v,r:0,a:0,w:0})});G[0].fill(0)}
+ while(P.length<T.length){
+  const ds=[1,3,2,4,5].map(f=>G[f]).filter(g=>g.some(v=>v));if(!ds.length)break;
+  const g=ds[Math.random()*ds.length|0],ks=g.map((v,k)=>v?k:-1).filter(k=>k>=0),k=ks[Math.random()*ks.length|0],side=Math.random()<.5;
+  P.push({x:Math.random()*8,y:8+Math.random()*1.5,v:g[k],r:0,a:0,w:0});g[k]=0;
+ }
+ while(P.length>T.length){const p=P.pop(),fs=[1,2,3,4,5].filter(f=>G[f].reduce((n,v)=>n+(v?1:0),0)<20);if(!fs.length)continue;const g=G[fs[Math.random()*fs.length|0]],fr=g.map((v,k)=>v?-1:k).filter(k=>k>=0);g[fr[Math.random()*fr.length|0]]=p.v}
+ P.sort((a,b)=>a.y*9+a.x-(b.y*9+b.x));T.sort((a,b)=>a[1]*9+a[0]-(b[1]*9+b[0]));
+ P.forEach((p,j)=>{const t=T[j]||[p.x,p.y];p.tx=t[0];p.ty=t[1];p.r=Math.hypot(p.x-p.tx,p.y-p.ty);p.t0=performance.now()+(7-p.ty)*35+Math.random()*50});
+}
+function renderEmo(){
+ const on=new Array(64).fill(0),col=[];
+ for(const p of P){if(p.y>7.5)continue;const x=Math.max(0,Math.min(7,Math.round(p.x))),y=Math.max(0,Math.min(7,Math.round(p.y))),k=y*8+x;if(on[k])continue;on[k]=1;col[k]=p.r<1?PE[(p.v-1)%5]:LP[p.v-1]}
+ for(const S of [F[0],M[0]])S.px.forEach((el,k)=>{if(on[k]){el.style.transitionDelay="0ms";el.style.setProperty("--c",col[k]);el.classList.add("on")}else el.classList.remove("on")});
+}
+function release(){
+ if(!P.length)return;
+ for(const p of P){
+  let k=Math.max(0,Math.min(7,Math.round(p.y)))*8+Math.max(0,Math.min(7,Math.round(p.x)));
+  if(G[0][k]){const fr=G[0].map((v,j)=>v?-1:j).filter(j=>j>=0);if(!fr.length)continue;k=fr[Math.random()*fr.length|0]}
+  G[0][k]=p.v;
+ }
+ P=[];
+}
+function show(i){
+ cur=i;mode="emo";clearTimeout(back);clearTimeout(norm);back=setTimeout(startLiquid,5800);
+ label.textContent=E[i].n;label.style.color=E[i].c;
+ [...btns.children].forEach((b,j)=>b.setAttribute("aria-pressed",j===i));
+ [...net.children].forEach((m,j)=>m.classList.toggle("sel",j===0));
+ form(i);
+}
+(function emo(){
+ if(mode==="emo"&&P.length){const now=performance.now();for(const p of P){if(now<p.t0)continue;p.x+=(p.tx-p.x)*.26;p.y+=(p.ty-p.y)*.22;p.r=Math.hypot(p.tx-p.x,p.ty-p.y)}renderEmo()}
+ requestAnimationFrame(emo)})();
+function toPurple(){
+ if(mode!=="liquid")return;
+ LP=SAND;for(let f=0;f<6;f++)for(const S of [F[f],M[f]])S.px.forEach(p=>{p._v=-1});
+ label.style.color=LP[2];renderLiquid();
+}
+// Sensibilita al movimento: accelerometro del telefono + scosse del mouse
+addEventListener("devicemotion",e=>{
+ const A=e.accelerationIncludingGravity;if(!A||A.x==null)return;
+ const s=/iP(hone|ad|od)/.test(navigator.userAgent)?-1:1,n=[-s*A.x/9.8,s*A.y/9.8,-s*A.z/9.8];
+ if(dev)devAg=Math.max(devAg,Math.hypot(n[0]-dev[0],n[1]-dev[1],n[2]-dev[2])*2);
+ dev=dev?dev.map((v,i)=>v+(n[i]-v)*.5):n;
+});
+addEventListener("pointermove",e=>{
+ const mx=e.movementX||0,my=e.movementY||0;
+ if(!(e.pointerType==="touch"&&dev)){jx=Math.max(-1.5,Math.min(1.5,jx-(mx-pmx)*.03));jy=Math.max(-1.5,Math.min(1.5,jy-(my-pmy)*.03))}
+ pmx=mx;pmy=my;
+});
+// Footer: permesso sensori (serve su iPhone)
+const mot=document.getElementById("mot");
+mot.onclick=async()=>{
+ if(typeof DeviceMotionEvent!=="undefined"&&typeof DeviceMotionEvent.requestPermission==="function"){
+  try{const r=await DeviceMotionEvent.requestPermission();mot.textContent=r==="granted"?"iPhone sensor: attivo":"iPhone sensor: negato"}catch(_){mot.textContent="iPhone sensor: non disponibile"}
+ }else mot.textContent="iPhone sensor: non serve su questo dispositivo";
+};
+setInterval(step,80);startLiquid();
+</script>
+</body>
+</html>
