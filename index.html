@@ -283,39 +283,51 @@ const EMO={felice:0,triste:1,arrabbiato:2,sorpreso:3,innamorato:4};
 const SYS="Sei CuboLED, un piccolo cubo di luci LED con sei facce da 8x8 pixel. Parli italiano, con frasi brevi e semplici (al massimo due frasi), tono amichevole e un po giocoso. Rispondi SOLO con un oggetto JSON: {\"emotion\":\"felice|triste|arrabbiato|sorpreso|innamorato|neutro\",\"text\":\"...\"}. Scegli l emozione che accompagna meglio la tua risposta.";
 let muted=false,AC=null,hist=[];
 function addMsg(t,who){const d=document.createElement("div");d.className="m "+who;d.textContent=t;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d}
+
 function ac(){
- try {
+ try{
   if(!AC){
    const C=window.AudioContext||window.webkitAudioContext;
    if(!C)return null;
    AC=new C();
   }
-  if(AC.state==="suspended") AC.resume().catch(()=>{});
   return AC;
  }catch(e){
-  console.warn("Audio non disponibile:",e);
+  console.warn("Audio:",e);
   return null;
  }
 }
 
-function unlockAudio(){
+async function unlockAudio(){
  const A=ac();
- if(!A)return;
+ if(!A)return false;
 
- if(A.state==="suspended") A.resume().catch(()=>{});
+ try{
+  if(A.state!=="running"){
+   await A.resume();
+  }
 
- // Breve suono silenzioso per sbloccare l'audio su iOS
- const osc=A.createOscillator();
- const gain=A.createGain();
- gain.gain.value=0.00001;
- osc.connect(gain);
- gain.connect(A.destination);
- osc.start();
- osc.stop(A.currentTime+0.02);
+  if(A.state==="running"){
+   const osc=A.createOscillator();
+   const gain=A.createGain();
+   gain.gain.value=0.0001;
+   osc.connect(gain);
+   gain.connect(A.destination);
+   osc.start();
+   osc.stop(A.currentTime+0.03);
+   return true;
+  }
+ }catch(e){
+  console.warn("Audio unlock:",e);
+ }
+ return false;
 }
 
-document.addEventListener("touchstart",unlockAudio,{once:true,passive:true});
-document.addEventListener("click",unlockAudio,{once:true});
+// Sblocco durante il primo contatto con la pagina
+document.addEventListener("touchstart",unlockAudio,{passive:true});
+document.addEventListener("click",unlockAudio);
+
+
 
 // Voce stile droide (R2-D2): bip, fischi e gorgheggi sintetizzati con WebAudio
 function chirp(f0,f1,dur,o){
