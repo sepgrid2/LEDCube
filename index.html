@@ -56,10 +56,6 @@ h1{font-size:1.05rem;margin:0;font-weight:600;flex:none}
 #label{display:none}
 footer{margin-top:auto;padding-top:24px}
 footer button{font-size:.8rem;padding:8px 14px}
-html.rotL,html.rotR{position:fixed;top:0;left:0;width:100vh;height:100vw;overflow:auto;transform-origin:0 0}
-html.rotL{transform:translateY(100vh) rotate(-90deg)}
-html.rotR{transform:translateX(100vw) rotate(90deg)}
-html.rotL body,html.rotR body{min-height:0}
 .net{display:none}
 .scene{position:relative}
 .scene .net{display:none;grid-template-columns:repeat(4,calc(60px*var(--sc,1)));grid-template-rows:repeat(3,calc(60px*var(--sc,1)));gap:calc(6px*var(--sc,1));margin:0}
@@ -88,6 +84,13 @@ button[aria-pressed="true"]{border-color:var(--c);box-shadow:0 0 0 2px var(--c) 
 .mini.sel{border-color:var(--c)}
 .mini .px{border-radius:1px}
 .mini .px.on{box-shadow:0 0 3px var(--c)}
+@media (orientation:landscape) and (max-height:520px){
+ body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:auto 1fr auto;column-gap:16px;row-gap:6px;align-items:center;justify-items:center;padding:max(8px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(8px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+ h1{grid-column:1;grid-row:1}
+ .scene{grid-column:1;grid-row:2}
+ .btns{grid-column:1;grid-row:3}
+ .chat{grid-column:2;grid-row:1/4;align-self:stretch;max-width:none;min-height:0}
+}
 </style>
 </head>
 <body>
@@ -151,14 +154,14 @@ function showOld(i){
 // La faccia segue il mouse (o il dito), con movimento morbido
 const scene=document.querySelector(".scene");scene.style.touchAction="none";
 let tX=0,tY=0,cX=0,cY=0,active=false,sc=1;
-function aim(x,y){const r=scene.getBoundingClientRect();let dx=(x-(r.left+r.width/2))/260,dy=(y-(r.top+r.height/2))/260;if(rot===1)[dx,dy]=[-dy,dx];else if(rot===2)[dx,dy]=[dy,-dx];tY=Math.max(-1,Math.min(1,dx))*38;tX=-Math.max(-1,Math.min(1,dy))*32;active=true}
+function aim(x,y){const r=scene.getBoundingClientRect();let dx=(x-(r.left+r.width/2))/260,dy=(y-(r.top+r.height/2))/260;tY=Math.max(-1,Math.min(1,dx))*38;tX=-Math.max(-1,Math.min(1,dy))*32;active=true}
 addEventListener("pointermove",e=>aim(e.clientX,e.clientY));
 addEventListener("pointerdown",e=>aim(e.clientX,e.clientY));
 document.addEventListener("mouseleave",()=>{active=false});
 (function loop(t){
  if(!active){tY=Math.sin(t/1400)*10;tX=Math.cos(t/1900)*6}
  cX+=(tX-cX)*.3;cY+=(tY-cY)*.3;
- cube.style.transform=`rotateX(${cX}deg) rotateY(${cY}deg) scale(${sc})`;
+ cube.style.transform=`rotateX(${cX}deg) rotateY(${cY}deg) scale3d(${sc},${sc},${sc})`;
  requestAnimationFrame(loop)})(0);
 // Effetto liquido: sabbia rossa e blu, la gravita segue l inclinazione del cubo
 const AX=[[[1,0,0],[0,1,0]],[[0,0,-1],[0,1,0]],[[-1,0,0],[0,1,0]],[[0,0,1],[0,1,0]],[[1,0,0],[0,0,1]],[[1,0,0],[0,0,-1]]];
@@ -208,9 +211,9 @@ function startLiquid(){
 }
 // Espressioni: sulla faccia frontale i granelli del liquido girano attorno ai punti e formano l emozione
 let P=[],PE=PALE[0],LP=SAND,norm=null;
-function form(i){
- const T=[];E[i].m.forEach((row,y)=>[...row].forEach((b,x)=>{if(b==="1")T.push([x,y])}));
- PE=PALE[i];LP=PE;for(let f=1;f<6;f++)for(const S of [F[f],M[f]])S.px.forEach(p=>{p._v=-1});
+function form(m,pal){
+ const T=[];m.forEach((row,y)=>[...row].forEach((b,x)=>{if(b==="1")T.push([x,y])}));T.length=Math.min(T.length,20);
+ PE=pal;LP=pal;for(let f=1;f<6;f++)for(const S of [F[f],M[f]])S.px.forEach(p=>{p._v=-1});
  if(!P.length){G[0].forEach((v,k)=>{if(v)P.push({x:k&7,y:k>>3,v,r:0,a:0,w:0})});G[0].fill(0)}
  while(P.length<T.length){
   const ds=[1,3,2,4,5].map(f=>G[f]).filter(g=>g.some(v=>v));if(!ds.length)break;
@@ -235,13 +238,49 @@ function release(){
  }
  P=[];
 }
+// Simboli (griglie 8x8, 1 = pixel acceso, massimo 20 pixel). Aggiungi qui i tuoi: nome minuscolo senza spazi.
+const SYM={
+ cuore:["00000000","00000000","01100110","01111110","00111100","00011000","00000000","00000000"],
+ stella:["00000000","00011000","00011000","01111110","00111100","00100100","01000010","00000000"],
+ freccia:["00011000","00111100","01111110","00011000","00011000","00011000","00011000","00000000"],
+ spunta:["00000000","00000001","00000010","10000100","01001000","00110000","00010000","00000000"],
+ croce:["10000001","01000010","00100100","00011000","00011000","00100100","01000010","10000001"],
+ domanda:["00111100","01000010","00000100","00001000","00010000","00000000","00010000","00000000"]
+};
+const HEX=/^#[0-9a-f]{6}$/i;
+// da 1-5 colori scelti da Gemini a una gamma di 5 sfumature (i colori si alternano: e una miscela)
+function mkPal(c){
+ const a=(Array.isArray(c)?c:[]).filter(x=>typeof x==="string"&&HEX.test(x.trim())).map(x=>x.trim()).slice(0,5);
+ return a.length?[0,1,2,3,4].map(i=>a[i%a.length]):null;
+}
+function getBits(sy){
+ if(typeof sy==="string")return SYM[sy.toLowerCase().trim()]||null;
+ if(Array.isArray(sy)&&sy.length===8&&sy.every(r=>typeof r==="string"&&/^[01]{8}$/.test(r))){
+  const n=sy.join("").split("1").length-1;return n>0&&n<=20?sy:null;
+ }
+ return null;
+}
+function resetCache(){for(let f=0;f<6;f++)for(const S of [F[f],M[f]])S.px.forEach(p=>{p._v=-1})}
+function showBits(m,pal,emo){
+ mode="emo";clearTimeout(back);clearTimeout(norm);back=setTimeout(startLiquid,5800);
+ droid(emo in DR?emo:"sorpreso");
+ [...btns.children].forEach(b=>b.setAttribute("aria-pressed","false"));
+ form(m,pal);
+}
+// Applica quello che Gemini ha scelto: emozione, colori e/o simbolo
+function applyReply(o){
+ const pal=mkPal(o.colors),bits=getBits(o.symbol),hasE=o.emotion in EMO;
+ if(bits){showBits(bits,pal||(hasE?PALE[EMO[o.emotion]]:LP),o.emotion);return}
+ if(hasE){show(EMO[o.emotion]);if(pal){PE=pal;LP=pal;resetCache()}return}
+ if(pal){LP=pal;resetCache();clearTimeout(norm);norm=setTimeout(toPurple,10000)}
+}
 function show(i){
  cur=i;mode="emo";clearTimeout(back);clearTimeout(norm);back=setTimeout(startLiquid,5800);
  droid(["felice","triste","arrabbiato","sorpreso","innamorato"][i]);
  label.textContent=E[i].n;label.style.color=E[i].c;
  [...btns.children].forEach((b,j)=>b.setAttribute("aria-pressed",j===i));
  [...net.children].forEach((m,j)=>m.classList.toggle("sel",j===0));
- form(i);
+ form(E[i].m,PALE[i]);
 }
 (function emo(){
  if(mode==="emo"&&P.length){const now=performance.now();for(const p of P){if(now<p.t0)continue;p.x+=(p.tx-p.x)*.26;p.y+=(p.ty-p.y)*.22;p.r=Math.hypot(p.tx-p.x,p.ty-p.y)}renderEmo()}
@@ -258,29 +297,21 @@ addEventListener("pointermove",e=>{
  pmx=mx;pmy=my;
 });
 addEventListener("pointerup",e=>{lx=null;pmx=0;pmy=0;if(e.pointerType==="touch")active=false});
-// Telefono sempre in verticale: se si gira in orizzontale, la pagina resta ruotata come in verticale
-let rot=0;
-function fixOrient(){
- const small=Math.min(innerWidth,innerHeight)<520&&matchMedia("(pointer:coarse)").matches,land=innerWidth>innerHeight;
- let ang=window.orientation!==undefined?window.orientation:(screen.orientation?screen.orientation.angle:0);
- ang=((ang%360)+360)%360;
- rot=small&&land?(ang===90?1:2):0;
- const c=document.documentElement.classList;c.toggle("rotL",rot===1);c.toggle("rotR",rot===2);
-}
+// Altezza reale della pagina (tiene conto della tastiera) e grandezza del cubo, in verticale e in orizzontale
 function fit(){
- const vv=window.visualViewport,h=rot?innerWidth:(vv?vv.height:innerHeight),R=document.documentElement;
- R.style.setProperty("--app-h",h+"px");R.style.setProperty("--vt",rot||!vv?0:vv.offsetTop);
- sc=Math.max(.45,Math.min(1,(h-340)/260));R.style.setProperty("--sc",sc);
+ const vv=window.visualViewport,h=vv?vv.height:innerHeight,R=document.documentElement;
+ const land=innerWidth>innerHeight&&h<520;
+ R.style.setProperty("--app-h",h+"px");R.style.setProperty("--vt",vv?vv.offsetTop:0);
+ sc=Math.max(.45,Math.min(1,land?(h-125)/260:(h-340)/260));R.style.setProperty("--sc",sc);
 }
-addEventListener("resize",()=>{fixOrient();fit()});addEventListener("orientationchange",()=>{fixOrient();fit()});
+addEventListener("resize",fit);addEventListener("orientationchange",()=>setTimeout(fit,150));
 if(window.visualViewport){visualViewport.addEventListener("resize",fit);visualViewport.addEventListener("scroll",fit)}
-fixOrient();fit();
-document.addEventListener("click",()=>{try{screen.orientation.lock("portrait").catch(()=>{})}catch(_){}},{once:true});
+fit();
 // Chat con l API (Gemini): CuboLED risponde con testo, emozione e voce a blip
 const msgs=document.getElementById("msgs"),inp=document.getElementById("inp"),spk=document.getElementById("spk"),setBox=document.getElementById("set");
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(_){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}}};
 const EMO={felice:0,triste:1,arrabbiato:2,sorpreso:3,innamorato:4};
-const SYS="Sei CuboLED, un piccolo cubo di luci LED con sei facce da 8x8 pixel. Parli italiano, con frasi brevi e semplici (al massimo due frasi), tono amichevole e un po giocoso. Rispondi SOLO con un oggetto JSON: {\"emotion\":\"felice|triste|arrabbiato|sorpreso|innamorato|neutro\",\"text\":\"...\"}. Scegli l emozione che accompagna meglio la tua risposta.";
+function sysPrompt(){return "Sei CuboLED, un piccolo cubo di luci LED con sei facce da 8x8 pixel. Parli italiano, con frasi brevi e semplici (al massimo due frasi), tono amichevole e un po giocoso. Rispondi SOLO con un oggetto JSON con questi campi: \"emotion\" (felice|triste|arrabbiato|sorpreso|innamorato|neutro), \"text\" (la tua risposta), e in modo facoltativo \"colors\" (da 1 a 5 colori esadecimali come #ff8800: il cubo colora i pixel con una miscela di quei colori) e \"symbol\" (il nome di un simbolo tra: "+Object.keys(SYM).join(", ")+"; oppure una griglia personalizzata di 8 stringhe di 8 caratteri 0 e 1, con al massimo 18 pixel accesi). Usa colors quando il colore ha un significato (per esempio verde per la natura, rosso per il fuoco, azzurro per il mare) e symbol quando un simbolo aiuta a spiegare. Senza symbol il cubo mostra l espressione dell emozione.";}
 let muted=false,AC=null,hist=[];
 function addMsg(t,who){const d=document.createElement("div");d.className="m "+who;d.textContent=t;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d}
 
@@ -383,14 +414,14 @@ async function send(){
  const bub=addMsg("…","b");
  try{
   const model=LS.get("cl_model")||"gemini-2.5-flash-lite";
-  const r=await fetch(key?"https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent":"/api/chat",{method:"POST",headers:key?{"Content-Type":"application/json","x-goog-api-key":key}:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:SYS}]},contents:hist.slice(-12),generationConfig:{responseMimeType:"application/json",temperature:.9}})});
+  const r=await fetch(key?"https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent":"/api/chat",{method:"POST",headers:key?{"Content-Type":"application/json","x-goog-api-key":key}:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:sysPrompt()}]},contents:hist.slice(-12),generationConfig:{responseMimeType:"application/json",temperature:.9}})});
   const j=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error((j.error&&j.error.message)||(r.status===404?"serve la chiave API: usa il tasto ⚙":r.status));
   const raw=j.candidates[0].content.parts.map(p=>p.text||"").join("");
   let o;try{o=JSON.parse(raw)}catch(_){o={emotion:"neutro",text:raw}}
   hist.push({role:"model",parts:[{text:raw}]});
-  if(o.emotion in EMO)show(EMO[o.emotion]);
-  setTimeout(()=>talk(bub,String(o.text||""),o.emotion),o.emotion in EMO?650:0);
+  applyReply(o);
+  setTimeout(()=>talk(bub,String(o.text||""),o.emotion),(o.emotion in EMO||o.symbol||o.colors)?650:0);
  }catch(e){bub.textContent="Errore: "+e.message;hist.pop()}
 }
 document.getElementById("send").onclick=send;
