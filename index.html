@@ -35,6 +35,10 @@ h1{font-size:1.15rem;margin:4px 0 0;font-weight:600}
 #label{display:none}
 footer{margin-top:auto;padding-top:24px}
 footer button{font-size:.8rem;padding:8px 14px}
+html.rotL,html.rotR{position:fixed;top:0;left:0;width:100vh;height:100vw;overflow:auto;transform-origin:0 0}
+html.rotL{transform:translateY(100vh) rotate(-90deg)}
+html.rotR{transform:translateX(100vw) rotate(90deg)}
+html.rotL body,html.rotR body{min-height:100vw}
 .btns{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;width:100%;max-width:380px}
 .btns button{display:flex;align-items:center;justify-content:center;padding:8px 4px}
 .btns svg{display:block;border-radius:6px;border:2px solid #2b2e3a}
@@ -97,7 +101,7 @@ function showOld(i){
 // La faccia segue il mouse (o il dito), con movimento morbido
 const scene=document.querySelector(".scene");scene.style.touchAction="none";
 let tX=0,tY=0,cX=0,cY=0,active=false;
-function aim(x,y){const r=scene.getBoundingClientRect(),dx=(x-(r.left+r.width/2))/260,dy=(y-(r.top+r.height/2))/260;tY=Math.max(-1,Math.min(1,dx))*38;tX=-Math.max(-1,Math.min(1,dy))*32;active=true}
+function aim(x,y){const r=scene.getBoundingClientRect();let dx=(x-(r.left+r.width/2))/260,dy=(y-(r.top+r.height/2))/260;if(rot===1)[dx,dy]=[-dy,dx];else if(rot===2)[dx,dy]=[dy,-dx];tY=Math.max(-1,Math.min(1,dx))*38;tX=-Math.max(-1,Math.min(1,dy))*32;active=true}
 addEventListener("pointermove",e=>aim(e.clientX,e.clientY));
 addEventListener("pointerdown",e=>aim(e.clientX,e.clientY));
 document.addEventListener("mouseleave",()=>{active=false});
@@ -208,6 +212,17 @@ addEventListener("pointermove",e=>{
  if(!(e.pointerType==="touch"&&dev)){jx=Math.max(-1.5,Math.min(1.5,jx-(mx-pmx)*.03));jy=Math.max(-1.5,Math.min(1.5,jy-(my-pmy)*.03))}
  pmx=mx;pmy=my;
 });
+// Telefono sempre in verticale: se si gira in orizzontale, la pagina resta ruotata come in verticale
+let rot=0;
+function fixOrient(){
+ const small=Math.min(innerWidth,innerHeight)<520&&matchMedia("(pointer:coarse)").matches,land=innerWidth>innerHeight;
+ let ang=window.orientation!==undefined?window.orientation:(screen.orientation?screen.orientation.angle:0);
+ ang=((ang%360)+360)%360;
+ rot=small&&land?(ang===90?1:2):0;
+ const c=document.documentElement.classList;c.toggle("rotL",rot===1);c.toggle("rotR",rot===2);
+}
+addEventListener("resize",fixOrient);addEventListener("orientationchange",fixOrient);fixOrient();
+document.addEventListener("click",()=>{try{screen.orientation.lock("portrait").catch(()=>{})}catch(_){}},{once:true});
 // Footer: permesso sensori (serve su iPhone)
 const mot=document.getElementById("mot");
 mot.onclick=async()=>{
