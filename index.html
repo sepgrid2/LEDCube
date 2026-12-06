@@ -6,6 +6,9 @@
 <title>CuboLED</title>
 <meta name="description" content="CuboLED: un cubo di luci LED 8x8 che cambia espressione, scorre come un liquido e parla con voce da droide.">
 <meta name="theme-color" content="#12102b">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
+<meta name="darkreader-lock">
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png">
@@ -26,9 +29,7 @@
 <meta name="twitter:title" content="CuboLED">
 <meta name="twitter:image" content="https://ledcube-b6p.pages.dev/og-image.png">
 <style>
-:root{--bg:#eef0ff;--bg2:#ffe9f3;--glow:#c9d4ff;--fg:#1b1d27;--btn:#ffffffcc;--bd:#d5d8f0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12102b;--bg2:#0b2a3a;--glow:#4b3fbf;--fg:#eceaff;--btn:#221f45cc;--bd:#3b3870}}
-:root[data-theme="dark"]{--bg:#12102b;--bg2:#0b2a3a;--glow:#4b3fbf;--fg:#eceaff;--btn:#221f45cc;--bd:#3b3870}
+:root{--bg:#12102b;--bg2:#0b2a3a;--glow:#4b3fbf;--fg:#eceaff;--btn:#221f45cc;--bd:#3b3870;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 html{scroll-padding-top:env(safe-area-inset-top,0px);background:var(--bg);overflow:hidden;overscroll-behavior:none}
 *{box-sizing:border-box}
 body{margin:0;position:fixed;left:0;right:0;top:calc(var(--vt,0)*1px);height:var(--app-h,100dvh);overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;background:radial-gradient(ellipse 60% 45% at 50% 28%,var(--glow),transparent 70%),linear-gradient(160deg,var(--bg),var(--bg2));background-attachment:fixed;color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top,0px)) 14px max(10px,env(safe-area-inset-bottom,0px))}
