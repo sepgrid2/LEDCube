@@ -181,6 +181,7 @@ function renderLiquid(){
  for(let f=mode==="emo"?1:0;f<6;f++)for(const S of [F[f],M[f]])S.px.forEach((p,k)=>{const v=G[f][k];if(p._v===v)return;p._v=v;p.style.transitionDelay="0ms";p.style.setProperty("--c",LP[v-1]||"#000");p.classList.toggle("on",v>0)});
 }
 function step(){
+ if(mode==="anim")return;
  const g=gloc();
  for(let f=mode==="emo"?1:0;f<6;f++){
   const Gf=G[f],A=AX[f],gx=g[0]*A[0][0]+g[1]*A[0][1]+g[2]*A[0][2]+(f===1||f===3?-.9*g[0]:0),gy=g[0]*A[1][0]+g[1]*A[1][1]+g[2]*A[1][2];
@@ -287,15 +288,19 @@ function textFrames(t){
 }
 function isGrid(sy){return Array.isArray(sy)&&sy.length===8&&sy.every(r=>typeof r==="string"&&/^[01]{8}$/.test(r))&&sy.join("").split("1").length-1<=20}
 function buildAnim(o){
- if(typeof o.scroll==="string"&&o.scroll.trim())return{frames:textFrames(o.scroll.trim().slice(0,24)),fps:7,loops:1};
+ const mv=String(o.move||"").toLowerCase().trim(),base=typeof o.symbol==="string"?SYM[o.symbol.toLowerCase().trim()]:(isGrid64(o.symbol)?o.symbol:null);
+ if(mv&&base&&MOVES[mv])return{frames:MOVES[mv](base),fps:Math.max(2,Math.min(10,+o.fps||6)),loops:Math.max(1,Math.min(5,+o.loops||3))};
+ if(typeof o.scroll==="string"&&o.scroll.trim())return{frames:scrollFrames(o.scroll.trim().slice(0,24)),fps:8,loops:1};
  if(Array.isArray(o.frames)){
-  const fr=o.frames.slice(0,8).filter(isGrid);
+  const fr=o.frames.slice(0,8).filter(isGrid64);
   if(fr.length>=2)return{frames:fr,fps:Math.max(2,Math.min(8,+o.fps||4)),loops:Math.max(1,Math.min(3,+o.loops||2))};
  }
  return null;
 }
 let aniT=null;
-function stopAnim(){if(aniT){clearInterval(aniT);aniT=null}}
+let daT=null;
+function stopDA(){if(daT){clearInterval(daT);daT=null}for(let f=0;f<6;f++)for(const S of [F[f],M[f]])S.px.forEach(p=>{p._c=undefined;p._v=-1})}
+function stopAnim(){if(aniT){clearInterval(aniT);aniT=null}stopDA()}
 function pullOne(){
  const ds=[1,3,2,4,5].map(f=>G[f]).filter(g=>g.some(v=>v));if(!ds.length)return false;
  const g=ds[Math.random()*ds.length|0],ks=g.map((v,k)=>v?k:-1).filter(k=>k>=0),k=ks[Math.random()*ks.length|0],x=Math.random()*8;
@@ -319,10 +324,117 @@ function startAnim(frames,pal,fps,emo,loops){
  let i=1;
  aniT=setInterval(()=>{if(i>=seq.length){stopAnim();return}retarget(seq[i++])},1000/fps);
 }
-// Applica quello che Gemini ha scelto: animazione, emozione, colori e/o simbolo
+// ---- Animazioni dirette: qui NON vale il limite di 20 pixel (scritte che scorrono, fotogrammi, effetti)
+const GL={A:"0E11111F111111",B:"1E11111E11111E",C:"0F10101010100F",D:"1E11111111111E",E:"1F10101E10101F",F:"1F10101E101010",G:"0F10101311110F",H:"1111111F111111",I:"0E04040404040E",J:"0702020202120C",K:"11121418141211",L:"1010101010101F",M:"111B1511111111",N:"11191513111111",O:"0E11111111110E",P:"1E11111E101010",Q:"0E11111115120D",R:"1E11111E141211",S:"0F10100E01011E",T:"1F040404040404",U:"1111111111110E",V:"11111111110A04",W:"11111115151B11",X:"11110A040A1111",Y:"11110A04040404",Z:"1F01020408101F","0":"0E11131519110E","1":"040C040404040E","2":"0E11010204081F","3":"1F02040201110E","4":"02060A121F0202","5":"1F101E0101110E","6":"0608101E11110E","7":"1F010204080808","8":"0E11110E11110E","9":"0E11110F01020C",".":"00000000000C0C",",":"000000000C0408","!":"04040404040004","?":"0E110102040004","-":"0000001F000000",":":"000C0C000C0C00","'":"04040800000000","+":"0004041F040400","/":"01010204081010"};
+function scrollFrames(t){
+ const cols=[0,0,0,0,0,0,0,0];
+ for(const ch of t.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")){
+  if(ch===" "){cols.push(0,0,0);continue}
+  const g=GL[ch];if(!g)continue;
+  for(let c=0;c<5;c++){let v=0;for(let r=0;r<7;r++)if((parseInt(g.substr(r*2,2),16)>>(4-c))&1)v|=1<<r;cols.push(v)}
+  cols.push(0);
+ }
+ for(let i=0;i<8;i++)cols.push(0);
+ const fr=[];
+ for(let o=0;o+8<=cols.length;o++){
+  const gr=Array.from({length:8},()=>Array(8).fill("0"));
+  for(let c=0;c<8;c++)for(let r=0;r<7;r++)if((cols[o+c]>>r)&1)gr[r+1][c]="1";
+  fr.push(gr.map(r=>r.join("")));
+ }
+ return fr;
+}
+function isGrid64(sy){return Array.isArray(sy)&&sy.length===8&&sy.every(r=>typeof r==="string"&&/^[01]{8}$/.test(r))}
+function paint(f,cols){
+ for(const S of [F[f],M[f]])S.px.forEach((p,k)=>{
+  const c=cols[k];if(p._c===c)return;p._c=c;p.style.transitionDelay="0ms";
+  if(c){p.style.setProperty("--c",c);p.classList.add("on")}else p.classList.remove("on");
+ });
+}
+function paintGrid(f,grid,pal){
+ const cols=Array(64).fill(null);
+ grid.forEach((row,y)=>[...row].forEach((b,x)=>{if(b==="1")cols[y*8+x]=pal[(x+y)%5]}));
+ paint(f,cols);
+}
+function playGrids(frames,pal,fps,emo,loops){
+ stopAnim();release();
+ mode="emo";clearTimeout(back);clearTimeout(norm);LP=pal;PE=pal;
+ const seq=[];for(let l=0;l<loops;l++)seq.push(...frames);
+ back=setTimeout(startLiquid,Math.min(seq.length*1000/fps+1500,30000));
+ droid(emo in DR?emo:"sorpreso");
+ [...btns.children].forEach(b=>b.setAttribute("aria-pressed","false"));
+ let i=0;
+ const tick=()=>{if(i>=seq.length){clearInterval(daT);daT=null;return}paintGrid(0,seq[i++],pal)};
+ daT=setInterval(tick,1000/fps);tick();
+}
+// Effetti su tutte e sei le facce
+const hs=n=>{n=Math.imul((n^61)^(n>>>16),9);n=n^(n>>>4);n=Math.imul(n,0x27d4eb2d);n=n^(n>>>15);return(n>>>0)/4294967296};
+const HEARTB=["01100110","11111111","11111111","11111111","01111110","00111100","00011000","00000000"],HEARTS=["00000000","00000000","01100110","01111110","00111100","00011000","00000000","00000000"];
+function put(out,x,y,c){x=Math.round(x);y=Math.round(y);if(x>=0&&x<8&&y>=0&&y<8)out[y*8+x]=c}
+const FX={
+ rainbow:(t,f)=>Array.from({length:64},(_,k)=>"hsl("+(((k&7)*30+(k>>3)*18+t*140+f*25)%360|0)+" 100% 55%)"),
+ cuore:(t,f,pal)=>{
+  const p=(t*1.3)%1,big=p<.12||(p>.2&&p<.32),m=big?HEARTB:HEARTS,c=big?(pal?pal[2]:"#ff2a55"):(pal?pal[0]:"#c4143f");
+  return Array.from({length:64},(_,k)=>m[k>>3][k&7]==="1"?c:null);
+ },
+ lampeggio:(t,f,pal)=>{
+  const P=pal||SAND;
+  return Array.from({length:64},(_,k)=>{const h=hs(k*7+f*131);return Math.sin(t*(2+h*4)+h*20)>.1?P[(k+f)%5]:null});
+ },
+ stelle:(t,f)=>{
+  const out=Array.from({length:64},(_,k)=>{
+   const h=hs(k*13+f*977);if(h>.28)return null;
+   const b=.5+.5*Math.sin(t*(1.5+h*8)+h*40);if(b<.25)return null;
+   return "hsl("+(h<.1?210:50)+" "+(h<.1?60:70)+"% "+(40+b*50|0)+"%)";
+  });
+  const ph=(t+f*1.3)%4;
+  if(ph<.7){const q=ph/.7*10-1;for(let i=0;i<3;i++)put(out,q-i,(q-i)*.6,"hsl(0 0% "+(95-i*25)+"%)")}
+  return out;
+ },
+ fuochi:(t,f)=>{
+  const out=Array(64).fill(null),T=t+f*.7,i=Math.floor(T/2.2),ph=T-i*2.2,x0=1+hs(i*3+f)*6,y0=1+hs(i*5+f)*3,hue=hs(i*7+f)*360;
+  if(ph<.7)put(out,x0,7-(ph/.7)*(7-y0),"hsl(45 100% 80%)");
+  else{
+   const age=ph-.7,r=age*4.2;
+   if(age<1.4)for(let k=0;k<64;k++){const d=Math.hypot((k&7)-x0,(k>>3)-y0);if(Math.abs(d-r)<.75)out[k]="hsl("+((hue+d*20)%360|0)+" 100% "+(Math.max(30,75-age*35)|0)+"%)"}
+  }
+  return out;
+ }
+};
+const FXN={rainbow:"rainbow",arcobaleno:"rainbow",cuore:"cuore",heart:"cuore",lampeggio:"lampeggio",blink:"lampeggio",stelle:"stelle",stars:"stelle",fuochi:"fuochi",fireworks:"fuochi"};
+function startFX(name,pal,dur,emo){
+ const fx=FX[name];if(!fx)return false;
+ stopAnim();release();
+ mode="anim";clearTimeout(back);clearTimeout(norm);
+ back=setTimeout(startLiquid,dur*1000);
+ droid(emo in DR?emo:"sorpreso");
+ [...btns.children].forEach(b=>b.setAttribute("aria-pressed","false"));
+ const t0=performance.now();
+ daT=setInterval(()=>{const t=(performance.now()-t0)/1000;for(let f=0;f<6;f++)paint(f,fx(t,f,pal))},50);
+ return true;
+}
+// ---- Animare un simbolo: movimenti fatti dal codice (Gemini sceglie solo simbolo e movimento)
+const EMPTY8=Array(8).fill("00000000");
+const shG=(g,dx,dy)=>g.map((_,y)=>[...g[0]].map((__,x)=>{const sx=x-dx,sy=y-dy;return sx>=0&&sx<8&&sy>=0&&sy<8?g[sy][sx]:"0"}).join(""));
+const wrG=(g,dx,dy)=>g.map((_,y)=>[...g[0]].map((__,x)=>g[(((y-dy)%8)+8)%8][(((x-dx)%8)+8)%8]).join(""));
+const scG=(g,k)=>g.map((_,y)=>[...g[0]].map((__,x)=>{const sx=Math.round(3.5+(x-3.5)/k),sy=Math.round(3.5+(y-3.5)/k);return sx>=0&&sx<8&&sy>=0&&sy<8?g[sy][sx]:"0"}).join(""));
+const rotG=g=>g.map((_,y)=>[...g[0]].map((__,x)=>g[7-x][y]).join(""));
+const K8=[0,1,2,3,4,5,6,7];
+const MOVES={
+ pulsa:g=>[1,1.2,1.4,1.2,1,.85,.7,.85].map(k=>scG(g,k)),
+ rimbalza:g=>[0,-1,-2,-1,0,1,0].map(d=>shG(g,0,d)),
+ trema:g=>[0,1,0,-1,0,1,0,-1].map(d=>shG(g,d,0)),
+ scorri:g=>K8.map(k=>wrG(g,-k,0)),
+ su:g=>K8.map(k=>wrG(g,0,-k)),
+ giu:g=>K8.map(k=>wrG(g,0,k)),
+ ruota:g=>{const b=rotG(g),c=rotG(b),d=rotG(c);return[g,b,c,d]},
+ lampeggia:g=>[g,EMPTY8,g,EMPTY8]
+};
+// Applica quello che Gemini ha scelto: effetto, animazione, emozione, colori e/o simbolo
 function applyReply(o){
  const pal=mkPal(o.colors),bits=getBits(o.symbol),hasE=o.emotion in EMO,an=buildAnim(o);
- if(an){startAnim(an.frames,pal||(hasE?PALE[EMO[o.emotion]]:LP),an.fps,o.emotion,an.loops);return}
+ const ef=FXN[String(o.effect||"").toLowerCase().trim()];
+ if(ef){startFX(ef,pal,Math.max(3,Math.min(15,+o.duration||8)),o.emotion);return}
+ if(an){playGrids(an.frames,pal||(hasE?PALE[EMO[o.emotion]]:LP),an.fps,o.emotion,an.loops);return}
  if(bits){showBits(bits,pal||(hasE?PALE[EMO[o.emotion]]:LP),o.emotion);return}
  if(hasE){show(EMO[o.emotion]);if(pal){PE=pal;LP=pal;resetCache()}return}
  if(pal){LP=pal;resetCache();clearTimeout(norm);norm=setTimeout(toPurple,10000)}
@@ -367,7 +479,7 @@ fit();
 const msgs=document.getElementById("msgs"),inp=document.getElementById("inp"),spk=document.getElementById("spk"),setBox=document.getElementById("set");
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(_){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}}};
 const EMO={felice:0,triste:1,arrabbiato:2,sorpreso:3,innamorato:4};
-function sysPrompt(){return "Sei CuboLED, un piccolo cubo di luci LED con sei facce da 8x8 pixel. Parli italiano, con frasi brevi e semplici (al massimo due frasi), tono amichevole e un po giocoso. Rispondi SOLO con un oggetto JSON con questi campi: \"emotion\" (felice|triste|arrabbiato|sorpreso|innamorato|neutro), \"text\" (la tua risposta). In modo facoltativo puoi aggiungere: \"colors\" (da 1 a 5 colori esadecimali come #ff8800: il cubo colora i pixel con una miscela di quei colori); \"symbol\" (il nome di un simbolo tra: "+Object.keys(SYM).join(", ")+"; oppure una griglia di 8 stringhe di 8 caratteri 0 e 1, con al massimo 18 pixel accesi); \"scroll\" (un testo breve in MAIUSCOLO, senza accenti, massimo 24 caratteri, che scorre sul cubo, per esempio il nome della persona: usa solo lettere, numeri e . , ! ? - :); \"frames\" (un animazione: da 2 a 8 griglie come quelle di symbol, ognuna con al massimo 18 pixel accesi) insieme a \"fps\" (da 2 a 8) e \"loops\" (da 1 a 3). Il cubo conosce gia le espressioni: quando basta un emozione (per esempio triste diventa blu con la sua faccia) usa solo emotion, senza colors ne symbol. Usa colors quando il colore ha un significato, symbol per un simbolo fisso, scroll per scrivere parole che scorrono, frames solo quando l utente chiede un animazione.";}
+function sysPrompt(){return "Sei CuboLED, un piccolo cubo di luci LED con sei facce da 8x8 pixel. Parli italiano, con frasi brevi e semplici (al massimo due frasi), tono amichevole e un po giocoso. Rispondi SOLO con un oggetto JSON con questi campi: \"emotion\" (felice|triste|arrabbiato|sorpreso|innamorato|neutro), \"text\" (la tua risposta). In modo facoltativo puoi aggiungere: \"colors\" (da 1 a 5 colori esadecimali come #ff8800: il cubo colora i pixel con una miscela di quei colori); \"symbol\" (il nome di un simbolo tra: "+Object.keys(SYM).join(", ")+"; oppure una griglia di 8 stringhe di 8 caratteri 0 e 1, con al massimo 18 pixel accesi); \"scroll\" (un testo breve in MAIUSCOLO, senza accenti, massimo 24 caratteri, che scorre sul cubo, per esempio il nome della persona: usa solo lettere, numeri e . , ! ? - : + /); \"frames\" (un animazione: da 2 a 8 griglie 8x8 di 0 e 1, anche con molti pixel accesi) insieme a \"fps\" (da 2 a 8) e \"loops\" (da 1 a 3); \"effect\" (un effetto su tutte le facce: arcobaleno|cuore|lampeggio|stelle|fuochi, dove cuore e un cuore che batte, lampeggio sono led che si accendono e si spengono, fuochi sono fuochi d artificio) con \"duration\" in secondi (da 3 a 15). Per animare un simbolo usa \"symbol\" insieme a \"move\" (pulsa|rimbalza|trema|scorri|su|giu|ruota|lampeggia), con \"fps\" (da 2 a 10) e \"loops\" (da 1 a 5): il cubo muove il simbolo da solo, non serve disegnare i fotogrammi. Il cubo conosce gia le espressioni: quando basta un emozione (per esempio triste diventa blu con la sua faccia) usa solo emotion, senza colors ne symbol. Usa colors quando il colore ha un significato, symbol per un simbolo fisso, scroll per scrivere parole che scorrono, frames solo quando l utente chiede un animazione, effect quando l utente chiede uno di quegli effetti.";}
 let muted=false,AC=null,hist=[];
 function addMsg(t,who){const d=document.createElement("div");d.className="m "+who;d.textContent=t;msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;return d}
 
@@ -478,7 +590,7 @@ async function send(){
   let o;try{o=JSON.parse(raw)}catch(_){o={emotion:"neutro",text:raw}}
   hist.push({role:"model",parts:[{text:raw}]});
   applyReply(o);
-  setTimeout(()=>talk(bub,String(o.text||""),o.emotion),(o.emotion in EMO||o.symbol||o.colors||o.scroll||o.frames)?650:0);
+  setTimeout(()=>talk(bub,String(o.text||""),o.emotion),(o.emotion in EMO||o.symbol||o.colors||o.scroll||o.frames||o.effect||o.move)?650:0);
  }catch(e){bub.textContent="Errore: "+e.message;hist.pop()}
 }
 document.getElementById("send").onclick=send;
